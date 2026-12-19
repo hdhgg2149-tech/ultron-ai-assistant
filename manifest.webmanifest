@@ -1,0 +1,19 @@
+{
+  "name": "JARVIS MBA Intelligence",
+  "short_name": "JARVIS",
+  "description": "MBA study tools, ad-free original focus music, and private voice recording.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#edf2f7",
+  "theme_color": "#07111f",
+  "icons": [
+    {
+      "src": "assets/jarvis-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

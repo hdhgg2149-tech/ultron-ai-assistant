@@ -96,7 +96,7 @@ const state = { known: new Set(JSON.parse(localStorage.getItem("jarvisKnown") ||
 
 function escapeHtml(value){ const div=document.createElement("div"); div.textContent=value; return div.innerHTML; }
 function getTimeGreeting(){ const h=new Date().getHours(); return h<12?"Good morning":h<18?"Good afternoon":"Good evening"; }
-function navigate(view){ document.querySelectorAll(".view").forEach(v=>v.classList.remove("active")); document.getElementById(view+"View").classList.add("active"); document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===view)); document.getElementById("pageTitle").textContent=({dashboard:getTimeGreeting(),library:"Study Library",quiz:"Quiz Center",flashcards:"Flashcards",notes:"My Notes",permissions:"Access Center"})[view]; }
+function navigate(view){ document.querySelectorAll(".view").forEach(v=>v.classList.remove("active")); document.getElementById(view+"View").classList.add("active"); document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===view)); document.getElementById("pageTitle").textContent=({dashboard:getTimeGreeting(),library:"Study Library",quiz:"Quiz Center",flashcards:"Flashcards",notes:"My Notes",permissions:"Access Center",music:"Music & Recorder"})[view]; }
 
 function init(){
   document.getElementById("today").textContent=new Intl.DateTimeFormat("en",{weekday:"long",month:"long",day:"numeric"}).format(new Date());
@@ -129,14 +129,14 @@ function updateProgress(){
 }
 
 function startQuiz(){
-  state.quiz=[...qa].sort(()=>Math.random-.5).slice(0,10); state.quizIndex=0; state.score=0; renderQuiz();
+  state.quiz=[...qa].sort(()=>Math.random()-.5).slice(0,10); state.quizIndex=0; state.score=0; renderQuiz();
 }
 function renderQuiz(){
   const chosen=state.quiz[state.quizIndex];
   document.getElementById("quizProgress").textContent=`${state.quizIndex+1} / ${state.quiz.length}`;
   document.getElementById("quizSubject").textContent=chosen[0]+" Quiz";
   document.getElementById("quizQuestion").textContent=chosen[1];
-  const pool=[chosen,...qa.filter(x=>x!==chosen&&x[0]===chosen[0]).slice(0,2),...qa.filter(x=>x!==chosen&&x[0]!==chosen[0]).slice(0,1)].sort(()=>Math.random-.5);
+  const pool=[chosen,...qa.filter(x=>x!==chosen&&x[0]===chosen[0]).slice(0,2),...qa.filter(x=>x!==chosen&&x[0]!==chosen[0]).slice(0,1)].sort(()=>Math.random()-.5);
   document.getElementById("quizAnswers").innerHTML=pool.map(x=>`<button class="answer" data-answer="${escapeHtml(x[2])}">${escapeHtml(x[2])}</button>`).join("");
   document.getElementById("nextQuestion").disabled=true;
 }
@@ -206,6 +206,193 @@ document.getElementById("noteList").onclick=e=>{const item=e.target.closest(".no
 document.getElementById("noteEditor").oninput=e=>{const note=state.notes.find(n=>n.id===state.activeNote);if(note){note.body=e.target.value;note.title=e.target.value.trim().split("\n")[0].slice(0,45)||"Untitled note";saveNotes();renderNotes();}};
 document.getElementById("noteSearch").oninput=renderNotes;
 
+const vibeTracks=[
+  {title:"Quiet Current",artist:"Original Jarvis ambient",tempo:72,notes:[261.63,329.63,392,329.63,293.66,349.23,440,349.23],color:"linear-gradient(140deg,#566de0,#2cc9b9)"},
+  {title:"Rainlight Focus",artist:"Original Jarvis ambient",tempo:82,notes:[220,261.63,329.63,392,329.63,261.63,293.66,349.23],color:"linear-gradient(140deg,#227c93,#464fc4)"},
+  {title:"After Hours",artist:"Original Jarvis ambient",tempo:66,notes:[196,246.94,293.66,369.99,293.66,246.94,220,329.63],color:"linear-gradient(140deg,#733d9b,#e16e83)"},
+  {title:"First Light",artist:"Original Jarvis ambient",tempo:76,notes:[293.66,349.23,440,523.25,440,392,349.23,329.63],color:"linear-gradient(140deg,#e1a34b,#e16e83)"}
+];
+let trackQueue=[...vibeTracks], currentTrackIndex=-1, audioContext=null, masterGain=null, synthTimer=null, elapsedTimer=null, nextNoteTime=0, synthStep=0, synthStartedAt=0, uploadedTrackCount=0, recorder=null, recordingStream=null, recordingStartedAt=0;
+const audioElement=document.getElementById("audioElement");
+const trackListElement=document.getElementById("trackList");
+const playbackButton=document.getElementById("togglePlayback");
+
+function renderTrackList(){
+  trackListElement.innerHTML=trackQueue.map((track,index)=>`<div class="track-row ${index===currentTrackIndex?"selected":""}" data-track-index="${index}"><div class="track-cover" style="background:${track.color||"linear-gradient(140deg,#566de0,#2cc9b9)"}">${track.kind==="recording"?"●":"♫"}</div><div class="track-info"><b>${escapeHtml(track.title)}</b><small>${escapeHtml(track.artist)}</small></div><span class="track-type">${track.kind==="upload"?"Your file":track.kind==="recording"?"Your recording":`${track.tempo} BPM · Original`}</span><button aria-label="Play ${escapeHtml(track.title)}">▶</button></div>`).join("");
+}
+function setCurrentTrack(index){
+  if(index<0||index>=trackQueue.length)return;
+  stopPlayback(false);
+  currentTrackIndex=index;
+  const track=trackQueue[index];
+  document.getElementById("trackTitle").textContent=track.title;
+  document.getElementById("trackArtist").textContent=track.artist;
+  document.getElementById("albumArt").style.background=track.color||"linear-gradient(140deg,#566de0,#2cc9b9)";
+  renderTrackList();
+}
+function getAudioContext(){
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if(!Context)throw new Error("Audio playback is not supported in this browser.");
+  if(!audioContext){audioContext=new Context();masterGain=audioContext.createGain();masterGain.gain.value=Number(document.getElementById("volumeControl").value);masterGain.connect(audioContext.destination);}
+  return audioContext;
+}
+function scheduleSynthNote(frequency,start,duration,volume,type="triangle"){
+  const oscillator=audioContext.createOscillator(), envelope=audioContext.createGain();
+  oscillator.type=type;oscillator.frequency.setValueAtTime(frequency,start);
+  envelope.gain.setValueAtTime(0.0001,start);
+  envelope.gain.linearRampToValueAtTime(volume,start+0.035);
+  envelope.gain.exponentialRampToValueAtTime(0.0001,start+duration);
+  oscillator.connect(envelope);envelope.connect(masterGain);
+  oscillator.start(start);oscillator.stop(start+duration+0.02);
+  oscillator.onended=()=>{oscillator.disconnect();envelope.disconnect();};
+}
+function scheduleVibe(track){
+  const beat=60/track.tempo;
+  while(nextNoteTime<audioContext.currentTime+0.12){
+    const note=track.notes[synthStep%track.notes.length];
+    scheduleSynthNote(note,nextNoteTime,beat*.85,.09);
+    if(synthStep%4===0){
+      scheduleSynthNote(note/2,nextNoteTime,beat*3.7,.035,"sine");
+    }
+    synthStep++;
+    nextNoteTime+=beat/2;
+  }
+}
+async function startPlayback(){
+  if(synthTimer||!audioElement.paused)stopPlayback(false);
+  if(currentTrackIndex<0)setCurrentTrack(0);
+  const track=trackQueue[currentTrackIndex];
+  try{
+    if(track.kind==="upload"||track.kind==="recording"){
+      if(audioContext)stopSynth();
+      audioElement.src=track.url;audioElement.hidden=true;audioElement.volume=Number(document.getElementById("volumeControl").value);
+      await audioElement.play();
+      playbackButton.textContent="Ⅱ";playbackButton.setAttribute("aria-label","Pause");
+      document.getElementById("playbackTime").textContent="Playing";
+    }else{
+      audioElement.pause();audioElement.removeAttribute("src");audioElement.load();
+      const context=getAudioContext();await context.resume();
+      nextNoteTime=context.currentTime+.05;synthStep=0;synthStartedAt=Date.now();
+      scheduleVibe(track);synthTimer=setInterval(()=>scheduleVibe(track),25);
+      playbackButton.textContent="Ⅱ";playbackButton.setAttribute("aria-label","Pause");
+      document.getElementById("playbackTime").textContent="Playing · original loop";
+    }
+    startElapsedTimer();
+    if("mediaSession" in navigator){
+      navigator.mediaSession.metadata=new MediaMetadata({title:track.title,artist:track.artist,album:"Jarvis Radio · Ad-free"});
+      navigator.mediaSession.playbackState="playing";
+    }
+  }catch(error){document.getElementById("playbackTime").textContent=error.message||"Unable to play this track";}
+}
+function stopSynth(){
+  if(synthTimer){clearInterval(synthTimer);synthTimer=null;}
+}
+function stopPlayback(updateLabel=true){
+  stopSynth();audioElement.pause();clearInterval(elapsedTimer);elapsedTimer=null;
+  playbackButton.textContent="▶";playbackButton.setAttribute("aria-label","Play");
+  if("mediaSession" in navigator)navigator.mediaSession.playbackState="paused";
+  if(updateLabel)document.getElementById("playbackTime").textContent="Paused";
+}
+function startElapsedTimer(){
+  clearInterval(elapsedTimer);
+  elapsedTimer=setInterval(()=>{
+    const seconds=currentTrackIndex>=0&&["upload","recording"].includes(trackQueue[currentTrackIndex].kind)?audioElement.currentTime:Math.floor((Date.now()-synthStartedAt)/1000);
+    const duration=Number.isFinite(audioElement.duration)&&audioElement.duration>0?` / ${formatDuration(audioElement.duration)}`:"";
+    document.getElementById("playbackTime").textContent=`${formatDuration(seconds)}${duration}`;
+  },500);
+}
+function formatDuration(seconds){const safe=Math.max(0,Math.floor(seconds||0));return `${Math.floor(safe/60)}:${String(safe%60).padStart(2,"0")}`;}
+function playNextTrack(direction=1){
+  if(!trackQueue.length)return;
+  setCurrentTrack((currentTrackIndex+direction+trackQueue.length)%trackQueue.length);
+  startPlayback();
+}
+function renderRecordings(items=[]){
+  const list=document.getElementById("recordingsList");
+  if(!items.length){list.innerHTML="<small>Your recordings will appear here.</small>";return;}
+  list.innerHTML=items.map(item=>`<div class="recording-item"><span>${escapeHtml(item.title)}</span><audio controls preload="none" src="${item.url}"></audio><a href="${item.url}" download="${escapeHtml(item.filename)}">Save</a></div>`).join("");
+}
+const recordings=[];
+trackListElement.onclick=e=>{
+  const row=e.target.closest(".track-row");if(!row)return;
+  const index=Number(row.dataset.trackIndex);
+  setCurrentTrack(index);startPlayback();
+};
+playbackButton.onclick=()=>playbackButton.textContent==="Ⅱ"?stopPlayback():startPlayback();
+document.getElementById("previousTrack").onclick=()=>playNextTrack(-1);
+document.getElementById("nextTrack").onclick=()=>playNextTrack(1);
+document.getElementById("volumeControl").oninput=e=>{
+  const volume=Number(e.target.value);
+  if(masterGain&&audioContext)masterGain.gain.setTargetAtTime(volume,audioContext.currentTime,.02);
+  audioElement.volume=volume;
+};
+audioElement.onended=()=>playNextTrack(1);
+if("mediaSession" in navigator){
+  navigator.mediaSession.setActionHandler("play",startPlayback);
+  navigator.mediaSession.setActionHandler("pause",()=>stopPlayback());
+  navigator.mediaSession.setActionHandler("previoustrack",()=>playNextTrack(-1));
+  navigator.mediaSession.setActionHandler("nexttrack",()=>playNextTrack(1));
+}
+document.getElementById("audioUpload").onchange=e=>{
+  const files=[...e.target.files].filter(file=>file.type.startsWith("audio/"));
+  for(const file of files){
+    trackQueue.push({title:file.name.replace(/\.[^.]+$/,""),artist:"From this device",kind:"upload",url:URL.createObjectURL(file),color:"linear-gradient(140deg,#607d8b,#455a64)"});
+  }
+  renderTrackList();e.target.value="";
+};
+document.getElementById("startRecording").onclick=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert("Audio recording is not supported here. Try a current browser over HTTPS.");return;}
+  try{
+    recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const mimeType=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(type=>MediaRecorder.isTypeSupported(type));
+    recorder=new MediaRecorder(recordingStream,mimeType?{mimeType}:undefined);
+    const chunks=[];
+    recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+    recorder.onstart=()=>{
+      recordingStartedAt=Date.now();
+      document.getElementById("recordIndicator").classList.add("recording");
+      document.getElementById("recordStatus").textContent="Recording · 0:00";
+      document.getElementById("startRecording").disabled=true;
+      document.getElementById("stopRecording").disabled=false;
+    };
+    recorder.onstop=()=>{
+      recordingStream?.getTracks().forEach(track=>track.stop());recordingStream=null;
+      if(chunks.length){
+        const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
+        const url=URL.createObjectURL(blob),stamp=new Date().toISOString().replace(/[:.]/g,"-");
+        const extension=blob.type.includes("mp4")?"m4a":"webm",title=`Jarvis recording ${new Date().toLocaleString()}`;
+        const item={title,url,filename:`jarvis-recording-${stamp}.${extension}`};recordings.unshift(item);
+        trackQueue.push({title,artist:"Recorded on this device",kind:"recording",url,color:"linear-gradient(140deg,#e74f61,#e1a34b)"});
+        renderRecordings(recordings);renderTrackList();
+      }
+      document.getElementById("recordIndicator").classList.remove("recording");
+      document.getElementById("recordStatus").textContent="Recording saved on this device";
+      document.getElementById("startRecording").disabled=false;
+      document.getElementById("stopRecording").disabled=true;
+      clearInterval(recordingTimer);
+    };
+    recorder.start(250);
+  }catch(error){recordingStream?.getTracks().forEach(track=>track.stop());recordingStream=null;alert(`Could not start recording: ${error.message}`);}
+};
+let recordingTimer;
+document.getElementById("stopRecording").onclick=()=>{
+  if(recorder?.state==="recording"){
+    recorder.stop();
+    document.getElementById("recordStatus").textContent=`Saving · ${formatDuration((Date.now()-recordingStartedAt)/1000)}`;
+  }
+};
+document.getElementById("startRecording").addEventListener("click",()=>{
+  clearInterval(recordingTimer);
+  recordingTimer=setInterval(()=>{
+    if(recorder?.state==="recording")document.getElementById("recordStatus").textContent=`Recording · ${formatDuration((Date.now()-recordingStartedAt)/1000)}`;
+  },500);
+});
+window.addEventListener("beforeunload",()=>{
+  stopSynth();recordingStream?.getTracks().forEach(track=>track.stop());
+  trackQueue.filter(track=>track.kind==="upload"||track.kind==="recording").forEach(track=>URL.revokeObjectURL(track.url));
+});
+renderTrackList();
+
 const permissionStatus = JSON.parse(localStorage.getItem("jarvisPermissions") || "{}");
 document.querySelectorAll("[data-permission],[data-integration]").forEach(button=>{
   const key=button.dataset.permission||button.dataset.integration;
@@ -213,7 +400,8 @@ document.querySelectorAll("[data-permission],[data-integration]").forEach(button
   button.onclick=async()=>{
     if(button.dataset.permission==="microphone"){
       try{
-        await navigator.mediaDevices.getUserMedia({audio:true});
+        const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+        stream.getTracks().forEach(track=>track.stop());
         permissionStatus.microphone=true;
       }catch(error){alert("Microphone permission was not granted. Check browser or device settings.");return;}
     }else if(button.dataset.permission==="notifications"){

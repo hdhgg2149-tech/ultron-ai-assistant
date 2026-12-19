@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Jarvis MBA study assistant with an ad-free, offline-friendly music player and voice recorder.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/jarvis-icon.svg" type="image/svg+xml">
   <title>JARVIS MBA</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -17,6 +20,7 @@
       <button class="nav-item" data-view="flashcards">▤ <span>Flashcards</span></button>
       <button class="nav-item" data-view="notes">✎ <span>My Notes</span></button>
       <button class="nav-item" data-view="permissions">◆ <span>Access Center</span></button>
+      <button class="nav-item" data-view="music">♫ <span>Music & Recorder</span></button>
     </nav>
     <div class="sidebar-bottom">
       <div class="progress-card"><div class="progress-ring" id="progressRing">0%</div><div><b>Study progress</b><small id="progressLabel">Start a lesson</small></div></div>
@@ -87,7 +91,35 @@
         <article class="permission-card"><div class="permission-icon">▣</div><div><b>Phone & contacts</b><small>Available only through a native Android companion app</small></div><button data-integration="Phone">Setup</button></article>
       </div>
     </section>
+
+    <section id="musicView" class="view">
+      <div class="music-hero">
+        <div><span class="eyebrow">JARVIS RADIO · NO ADS</span><h2>Your focus soundtrack</h2><p>Free original ambient loops, your own audio, and voice recordings. No account or subscription.</p></div>
+        <div class="music-orb" aria-hidden="true">♫</div>
+      </div>
+      <div class="music-layout">
+        <div class="music-main">
+          <div class="section-heading"><h3>Free original vibes</h3><span class="free-label">Made in your browser</span></div>
+          <div id="trackList" class="track-list"></div>
+          <div class="upload-row"><label class="secondary upload-button" for="audioUpload">＋ Add music from this phone</label><input id="audioUpload" type="file" accept="audio/*" multiple hidden><span>Files stay on your device</span></div>
+          <div class="player-panel">
+            <div class="now-playing"><div class="album-art" id="albumArt">♫</div><div><b id="trackTitle">Choose a vibe</b><small id="trackArtist">Original Jarvis ambient</small></div></div>
+            <div class="player-controls"><button id="previousTrack" class="icon-btn" aria-label="Previous track">|◀</button><button id="togglePlayback" class="play-control" aria-label="Play">▶</button><button id="nextTrack" class="icon-btn" aria-label="Next track">▶|</button></div>
+            <div class="volume-row"><span id="playbackTime">Ready</span><input id="volumeControl" type="range" min="0" max="1" step="0.01" value="0.65" aria-label="Volume"><span>♫</span></div>
+            <audio id="audioElement" controls hidden></audio>
+          </div>
+        </div>
+        <aside class="record-panel">
+          <span class="eyebrow">YOUR VOICE · PRIVATE</span><h3>Record a vibe</h3><p>Record a melody, idea, or voice memo. Nothing uploads; save it to this device when you stop.</p>
+          <div class="record-indicator" id="recordIndicator"><span></span><b id="recordStatus">Ready when you are</b></div>
+          <div class="record-actions"><button id="startRecording" class="record-button">● Start recording</button><button id="stopRecording" class="secondary" disabled>■ Stop</button></div>
+          <div id="recordingsList" class="recordings-list"><small>Your recordings will appear here.</small></div>
+          <small class="record-notice">Microphone access is requested only when you tap Start. Use on HTTPS or localhost.</small>
+        </aside>
+      </div>
+    </section>
   </main>
   <script src="app.js"></script>
+  <script>if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("Offline install is unavailable:", error));</script>
 </body>
 </html>

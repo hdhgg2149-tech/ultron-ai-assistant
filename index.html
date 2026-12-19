@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07111f">
+  <title>JARVIS MBA</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">J</div><div><strong>JARVIS</strong><span>MBA Intelligence</span></div></div>
+    <nav>
+      <button class="nav-item active" data-view="dashboard">⌂ <span>Dashboard</span></button>
+      <button class="nav-item" data-view="library">▦ <span>Study Library</span></button>
+      <button class="nav-item" data-view="quiz">◉ <span>Quiz Center</span></button>
+      <button class="nav-item" data-view="flashcards">▤ <span>Flashcards</span></button>
+      <button class="nav-item" data-view="notes">✎ <span>My Notes</span></button>
+      <button class="nav-item" data-view="permissions">◆ <span>Access Center</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="progress-card"><div class="progress-ring" id="progressRing">0%</div><div><b>Study progress</b><small id="progressLabel">Start a lesson</small></div></div>
+      <button class="theme-toggle" id="themeToggle">☀ <span>Light mode</span></button>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div><small id="today"></small><h1 id="pageTitle">Good morning</h1></div>
+      <div class="header-actions"><button id="voiceBtn" class="icon-btn" title="Voice assistant">◉</button><button id="profileBtn" class="profile">MBA</button></div>
+    </header>
+
+    <section id="dashboardView" class="view active">
+      <div class="hero">
+        <div><span class="eyebrow">DAILY BRIEFING</span><h2>Ready to master<br>your next concept?</h2><p>Ask Jarvis, practice questions, or continue learning.</p><button class="primary" data-go="library">Explore subjects →</button></div>
+        <div class="orb"><div class="orb-core"></div><div class="orb-ring"></div></div>
+      </div>
+      <div class="quick-grid">
+        <article class="stat-card"><span>Subjects</span><strong id="subjectCount">8</strong><small>Specializations</small></article>
+        <article class="stat-card"><span>Questions</span><strong id="questionCount">0</strong><small>In the library</small></article>
+        <article class="stat-card"><span>Quiz score</span><strong id="bestScore">—</strong><small>Personal best</small></article>
+      </div>
+      <div class="section-heading"><h3>Continue learning</h3><button class="text-btn" data-go="library">View all</button></div>
+      <div id="subjectCards" class="subject-grid"></div>
+      <div class="section-heading"><h3>Ask Jarvis</h3></div>
+      <div class="assistant">
+        <div id="chatMessages" class="chat-messages"><div class="message jarvis">Hello! Ask me about finance, marketing, strategy, operations, HR, economics, accounting, or entrepreneurship.</div></div>
+        <form id="chatForm" class="chat-input"><input id="chatInput" placeholder="Ask an MBA question..." autocomplete="off"><button type="submit">➤</button></form>
+      </div>
+    </section>
+
+    <section id="libraryView" class="view">
+      <div class="toolbar"><input id="searchInput" placeholder="Search subjects and questions"><select id="subjectFilter"></select></div>
+      <div id="libraryList" class="library-list"></div>
+    </section>
+
+    <section id="quizView" class="view">
+      <div class="quiz-card">
+        <div class="quiz-top"><span id="quizSubject">MBA Quiz</span><span id="quizProgress">1 / 10</span></div>
+        <div id="quizQuestion" class="quiz-question"></div>
+        <div id="quizAnswers" class="quiz-answers"></div>
+        <div class="quiz-footer"><button id="quitQuiz" class="secondary">New quiz</button><button id="nextQuestion" class="primary" disabled>Next question →</button></div>
+      </div>
+    </section>
+
+    <section id="flashcardsView" class="view">
+      <div class="flash-toolbar"><select id="flashFilter"></select><span id="flashCounter"></span></div>
+      <button id="flashcard" class="flashcard"><div id="flashFront"></div><div id="flashBack"></div></button>
+      <div class="flash-controls"><button id="flashPrev" class="icon-btn">←</button><button id="flashKnow" class="primary">Know it</button><button id="flashNext" class="icon-btn">→</button></div>
+    </section>
+
+    <section id="notesView" class="view">
+      <div class="notes-layout"><aside><input id="noteSearch" placeholder="Search notes"><button id="newNote" class="primary">+ New note</button><div id="noteList"></div></aside><textarea id="noteEditor" placeholder="Write your study notes here..."></textarea></div>
+    </section>
+
+    <section id="permissionsView" class="view">
+      <div class="permission-hero">
+        <div><span class="eyebrow">PRIVACY CONTROL</span><h2>Connected access</h2><p>Jarvis only uses permissions you explicitly enable. Account credentials stay outside browser code.</p></div>
+        <button id="requestCorePermissions" class="primary">Allow basic permissions</button>
+      </div>
+      <div class="permission-grid">
+        <article class="permission-card"><div class="permission-icon">◉</div><div><b>Microphone</b><small>Voice commands and dictation</small></div><button data-permission="microphone">Allow</button></article>
+        <article class="permission-card"><div class="permission-icon">↗</div><div><b>Notifications</b><small>Study reminders and alerts</small></div><button data-permission="notifications">Allow</button></article>
+        <article class="permission-card"><div class="permission-icon">☎</div><div><b>WhatsApp</b><small>Requires official WhatsApp Business/Meta connection</small></div><button data-integration="WhatsApp">Connect</button></article>
+        <article class="permission-card"><div class="permission-icon">@</div><div><b>Email</b><small>Requires Gmail, Outlook, or provider OAuth</small></div><button data-integration="Email">Connect</button></article>
+        <article class="permission-card"><div class="permission-icon">◎</div><div><b>Instagram</b><small>Requires Meta account authorization</small></div><button data-integration="Instagram">Connect</button></article>
+        <article class="permission-card"><div class="permission-icon">▣</div><div><b>Phone & contacts</b><small>Available only through a native Android companion app</small></div><button data-integration="Phone">Setup</button></article>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
